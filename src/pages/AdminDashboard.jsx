@@ -5,7 +5,7 @@ import { Shield, Activity, Users, Clock, BrainCircuit, Globe, Target } from 'luc
 import { supabase } from '../services/supabaseClient';
 import Sidebar from '../components/Sidebar';
 
-const AdminDashboard = ({ profile, onSignOut }) => {
+const AdminDashboard = ({ profile, onSignOut, navLoading }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [trainees, setTrainees] = useState([]);
@@ -37,7 +37,7 @@ const AdminDashboard = ({ profile, onSignOut }) => {
               scenarios (title)
             )
           `)
-          .eq('role', 'student');
+          .eq('role', 'trainee');
 
         if (!profilesError && profilesData) {
           setTrainees(profilesData);
@@ -89,7 +89,7 @@ const AdminDashboard = ({ profile, onSignOut }) => {
 
   return (
     <div className="min-h-screen bg-transparent text-white relative">
-      <Sidebar profile={profile} isAdmin={true} onSignOut={onSignOut} currentPage="admin" />
+      <Sidebar profile={profile} onSignOut={onSignOut} currentPage="admin" navLoading={navLoading} />
 
       <main className="ml-56 p-6 relative z-10">
         {/* Header */}

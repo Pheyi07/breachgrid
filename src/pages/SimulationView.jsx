@@ -15,7 +15,7 @@ import { supabase } from '../services/supabaseClient';
 import { quizzes } from '../data/quizzes';
 import { SCENARIOS_BY_ATTACK } from '../data/scenarios';
 
-const SimulationView = ({ profile, onSignOut, isAdmin }) => {
+const SimulationView = ({ profile, onSignOut, navLoading }) => {
   const { attackType } = useParams();
   const navigate = useNavigate();
   const scenario = SCENARIOS_BY_ATTACK[attackType];
@@ -28,6 +28,7 @@ const SimulationView = ({ profile, onSignOut, isAdmin }) => {
   const [isSimulating, setIsSimulating] = useState(false);
   const [isNeutralized, setIsNeutralized] = useState(false);
   const [showAssessment, setShowAssessment] = useState(false);
+  const attemptIdRef = useRef(null);
   
   const [maliciousIp, setMaliciousIp] = useState('');
   
@@ -71,6 +72,22 @@ const SimulationView = ({ profile, onSignOut, isAdmin }) => {
       setIsSimulating(true);
       const generatedIp = generateRandomIp();
       setMaliciousIp(generatedIp);
+
+      // Create a simulation_attempt record in Supabase so logs can be persisted
+      if (profile?.id) {
+        try {
+          const { data: attempt, error: attemptErr } = await supabase
+            .from('simulation_attempts')
+            .insert([{ user_id: profile.id, scenario_id: scenario.id }])
+            .select('id')
+            .single();
+          if (!attemptErr && attempt) {
+            attemptIdRef.current = attempt.id;
+          }
+        } catch (e) {
+          console.warn('Could not create simulation attempt:', e.message);
+        }
+      }
       
       // Trigger D3 Grid Animation (External -> Target Node)
       if (gridRef.current) {
@@ -120,12 +137,23 @@ const SimulationView = ({ profile, onSignOut, isAdmin }) => {
     setIsNeutralized(true);
     if (gridRef.current) gridRef.current.resetGrid();
     
-    setLogs(prev => [...prev, {
-      event_type: 'sys_sec',
-      log_message: `THREAT_NEUTRALIZED. Mitigation protocol successful.`,
-      severity: 'info',
-      created_at: new Date().toISOString()
-    }]);
+    setLogs(prev => {
+      const finalLogs = [...prev, {
+        event_type: 'sys_sec',
+        log_message: `THREAT_NEUTRALIZED. Mitigation protocol successful.`,
+        severity: 'info',
+        created_at: new Date().toISOString()
+      }];
+
+      // Persist logs to Supabase in the background
+      if (attemptIdRef.current) {
+        logService.saveLogs(attemptIdRef.current, finalLogs).catch(e =>
+          console.warn('Log persistence failed:', e.message)
+        );
+      }
+
+      return finalLogs;
+    });
 
     // Wait 3 seconds, then replace the grid with the Quiz
     setTimeout(() => {
@@ -168,7 +196,7 @@ const SimulationView = ({ profile, onSignOut, isAdmin }) => {
 
   return (
     <div className="min-h-screen bg-transparent text-white relative">
-      <Sidebar profile={profile} isAdmin={isAdmin} onSignOut={onSignOut} currentPage="dashboard" />
+      <Sidebar profile={profile} onSignOut={onSignOut} currentPage="simulations" navLoading={navLoading} />
 
       <main className="ml-56 p-6 relative z-10 flex flex-col h-screen">
         <motion.header initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-between items-center mb-6 shrink-0">

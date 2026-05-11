@@ -6,7 +6,7 @@ import Sidebar from '../components/Sidebar';
 import ProgressTracker from '../components/ProgressTracker';
 import { SCENARIOS } from '../data/scenarios';
 
-const Dashboard = ({ profile, onSignOut, isAdmin }) => {
+const Dashboard = ({ profile, onSignOut, navLoading }) => {
   const navigate = useNavigate();
 
   const handleSelectScenario = (scenario) => {
@@ -17,12 +17,7 @@ const Dashboard = ({ profile, onSignOut, isAdmin }) => {
 
   return (
     <div className="min-h-screen bg-transparent text-white relative">
-      <Sidebar 
-        profile={profile} 
-        isAdmin={isAdmin} 
-        onSignOut={onSignOut}
-        currentPage="dashboard"
-      />
+      <Sidebar profile={profile} onSignOut={onSignOut} currentPage="dashboard" navLoading={navLoading} />
 
       <main className="ml-56 p-6 relative z-10 max-w-5xl mx-auto">
         <motion.header 

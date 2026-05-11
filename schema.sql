@@ -1,11 +1,15 @@
 -- BreachGrid Supabase Database Schema
 
--- 1. Profiles: Cyber Trainee and Admin roles
+-- For roles/permissions (RBAC) and full RLS policies, apply:
+--   supabase/migrations/20260507190000_roles_permissions.sql
+
+-- 1. Profiles
 CREATE TABLE profiles (
     id UUID REFERENCES auth.users ON DELETE CASCADE PRIMARY KEY,
     full_name TEXT,
     email TEXT UNIQUE,
-    role TEXT CHECK (role IN ('student', 'admin')) DEFAULT 'student',
+    role TEXT CHECK (role IN ('trainee', 'admin', 'super_admin')) DEFAULT 'trainee',
+    role_id UUID, -- FK to roles(id): see supabase/migrations/20260507190000_roles_permissions.sql
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

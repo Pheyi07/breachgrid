@@ -1,30 +1,47 @@
 import { supabase } from './supabaseClient';
+import { loadEnrichedProfile } from '../utils/rbac';
 
 export const authService = {
   /**
    * Register a new Cyber Trainee
    */
   async signUp(email, password, fullName) {
+    const { data: traineeRole, error: traineeRoleErr } = await supabase.from('roles').select('id').eq('name', 'trainee').maybeSingle();
+
+    if (traineeRoleErr || !traineeRole?.id) {
+      const msg =
+        traineeRoleErr?.message ||
+        'roles.trainee UUID missing — apply supabase/migrations roles script before signup.';
+      throw new Error(msg);
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
           full_name: fullName,
-          role: 'student'
-        }
-      }
+        },
+      },
     });
 
     if (error) throw error;
-    
-    // Create profile entry in the 'profiles' table
+
     if (data.user) {
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert([{ id: data.user.id, full_name: fullName, email, role: 'student' }]);
-      
-      if (profileError) console.error("Profile creation failed:", profileError);
+      const { error: profileError } = await supabase.from('profiles').insert([
+        {
+          id: data.user.id,
+          full_name: fullName,
+          email,
+          role: 'trainee',
+          role_id: traineeRole.id,
+        },
+      ]);
+
+      if (profileError) {
+        console.error('Profile creation failed:', profileError);
+        throw new Error('Account signup succeeded but profile bootstrap failed — verify roles table + RLS migrations are applied.');
+      }
     }
 
     return data;
@@ -38,6 +55,15 @@ export const authService = {
       email,
       password,
     });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Request password reset email through Supabase Auth
+   */
+  async resetPasswordForEmail(email) {
+    const { data, error } = await supabase.auth.resetPasswordForEmail(email);
     if (error) throw error;
     return data;
   },
@@ -57,13 +83,6 @@ export const authService = {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
-    
-    if (error) throw error;
-    return data;
+    return loadEnrichedProfile(user.id);
   }
 };
